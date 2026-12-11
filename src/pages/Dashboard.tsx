@@ -2,15 +2,16 @@ import { UserLayout } from "@/components/UserLayout";
 import { GradientCard } from "@/components/ui/gradient-card";
 import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Wallet, Gift, TrendingUp, Clock, ArrowDownLeft, ArrowUpRight, ChevronRight, CheckCircle2, AlertCircle, Package, Activity, Lock } from "lucide-react";
+import { Wallet, Gift, TrendingUp, Clock, ArrowDownLeft, ArrowUpRight, ChevronRight, CheckCircle2, AlertCircle, Package, Activity, Lock, Cake } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { wallet as walletApi, packages as packagesApi, payouts as payoutsApi, bankDetailsQueryOptions } from "@/lib/api";
+import { wallet as walletApi, packages as packagesApi, payouts as payoutsApi, bankDetailsQueryOptions, kyc as kycApi } from "@/lib/api";
 import { isBankVerifiedForUser } from "@/lib/onboarding";
 import { formatCredits, formatCreditsSigned, formatTransactionLabel } from "@/lib/format";
 import { LANG, greeting } from "@/lib/language";
+import { isBirthdayToday } from "@/lib/birthday";
 import { NoCreditsToRedeem } from "@/components/NoCreditsToRedeem";
 import { AutoRedemptionModeButton } from "@/components/AutoRedemptionModeButton";
 import { filterUserVisibleTransactions } from "@/lib/wallet-transactions";
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const packagesQuery = useQuery({ queryKey: ["packages"], queryFn: () => packagesApi.list() });
   const payoutsQuery = useQuery({ queryKey: ["payouts"], queryFn: () => payoutsApi.list() });
   const bankQuery = useQuery(bankDetailsQueryOptions(user?.id));
+  const kycQuery = useQuery({ queryKey: ["kyc"], queryFn: () => kycApi.get() });
 
   const { data: walletData } = walletQuery;
   const { data: pkgs } = packagesQuery;
@@ -28,7 +30,7 @@ export default function Dashboard() {
   const { data: bank } = bankQuery;
 
   const isLoading =
-    walletQuery.isLoading || packagesQuery.isLoading || payoutsQuery.isLoading || bankQuery.isLoading;
+    walletQuery.isLoading || packagesQuery.isLoading || payoutsQuery.isLoading || bankQuery.isLoading || kycQuery.isLoading;
   const isError =
     walletQuery.isError || packagesQuery.isError || payoutsQuery.isError || bankQuery.isError;
   const error =
@@ -39,6 +41,7 @@ export default function Dashboard() {
     void packagesQuery.refetch();
     void payoutsQuery.refetch();
     void bankQuery.refetch();
+    void kycQuery.refetch();
   };
 
   const balance = walletData?.availableBalance ?? 0;
@@ -62,6 +65,8 @@ export default function Dashboard() {
   const hasLockedPlan = pkgs?.some(p => p.status === "ACTIVE" && p.redemptionLocked) ?? false;
   const canRequestRedemption = balance > 0 && !hasLockedPlan;
   const recentTx = filterUserVisibleTransactions(walletData?.transactions ?? []).slice(0, 4);
+  const showBirthday = isBirthdayToday(kycQuery.data?.dateOfBirth);
+  const displayName = user?.fullName ?? LANG.dashboard.fallbackName;
 
   if (isLoading) {
     return (
@@ -95,10 +100,22 @@ export default function Dashboard() {
           <div className="pt-3 flex items-start justify-between gap-3 animate-slide-up-fade">
             <div>
               <p className="text-sm text-muted-foreground">{greeting()}</p>
-              <h1 className="text-2xl font-bold tracking-tight mt-0.5">{user?.fullName ?? LANG.dashboard.fallbackName} <span className="inline-block">👋</span></h1>
+              <h1 className="text-2xl font-bold tracking-tight mt-0.5">{displayName} <span className="inline-block">👋</span></h1>
             </div>
             <AutoRedemptionModeButton className="mt-1 shrink-0" />
           </div>
+
+          {showBirthday && (
+            <div className="rounded-2xl p-4 flex items-center gap-3 border animate-slide-up-fade bg-accent/10 border-accent/20">
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-accent/15 flex items-center justify-center">
+                <Cake className="h-4 w-4 text-accent" />
+              </div>
+              <div>
+                <p className="text-[13px] font-semibold text-accent">{LANG.dashboard.birthdayTitle(displayName)}</p>
+                <p className="text-[11px] text-muted-foreground">{LANG.dashboard.birthdayMessage}</p>
+              </div>
+            </div>
+          )}
 
           <GradientCard variant="hero" glow className="animate-slide-up-fade">
           <div className="flex items-center gap-2 mb-1.5">
