@@ -270,6 +270,8 @@ export const LANG = {
     noActivityDescription: "Your reward credits and redemptions will appear here.",
     noCreditsToRedeem: "No credits available to redeem",
     noCreditsToRedeemHint: "Earn reward credits from your plans, then redeem them here.",
+    birthdayTitle: (name: string) => `Happy Birthday, ${name}`,
+    birthdayMessage: "Wishing you a wonderful year ahead.",
   },
 
   bank: {
