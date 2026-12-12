@@ -597,6 +597,7 @@ export interface AdminUserFilters {
 export interface AdminPackage {
   packageId: string;
   userName: string;
+  username?: string | null;
   userEmail: string | null;
   userId: string;
   principalAmount: number;
@@ -617,6 +618,7 @@ export interface AdminPackage {
   redemptionLockedBy?: string | null;
   businessAddedBy?: string | null;
   businessAddedByLabel?: string;
+  chequeNumber?: string | null;
   assignedBy?: string | null;
   assignedByName?: string;
   assignedAt?: string;
@@ -859,6 +861,7 @@ export const admin = {
     principalAmount: number;
     roiPercentage: number;
     businessAddedBy: string;
+    chequeNumber: string;
     planType?: string;
     redemptionLocked?: boolean;
   }) =>
@@ -877,6 +880,11 @@ export const admin = {
   setBusinessContributor: (packageId: string, data: { businessAddedBy: string }) =>
     request<{ packageId: string; businessAddedBy: string; businessAddedByLabel: string }>(
       `/admin/packages/${packageId}/business-contributor`,
+      { method: "PATCH", body: JSON.stringify(data) },
+    ),
+  setChequeNumber: (packageId: string, data: { chequeNumber: string }) =>
+    request<{ packageId: string; chequeNumber: string }>(
+      `/admin/packages/${packageId}/cheque-number`,
       { method: "PATCH", body: JSON.stringify(data) },
     ),
   userBankDetails: (userId: string) =>

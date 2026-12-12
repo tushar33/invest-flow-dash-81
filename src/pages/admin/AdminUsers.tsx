@@ -383,6 +383,8 @@ function AssignPlanForm({
   onPlanChange,
   businessAddedBy,
   onBusinessAddedByChange,
+  chequeNumber,
+  onChequeNumberChange,
   redemptionLocked,
   onRedemptionLockedChange,
 }: {
@@ -394,6 +396,8 @@ function AssignPlanForm({
   onPlanChange: (value: string) => void;
   businessAddedBy: string;
   onBusinessAddedByChange: (value: string) => void;
+  chequeNumber: string;
+  onChequeNumberChange: (value: string) => void;
   redemptionLocked: boolean;
   onRedemptionLockedChange: (value: boolean) => void;
 }) {
@@ -442,6 +446,20 @@ function AssignPlanForm({
             ))}
           </SelectContent>
         </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="assign-cheque">{LANG.plans.chequeNumber}</Label>
+        <Input
+          id="assign-cheque"
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          maxLength={32}
+          placeholder={LANG.plans.chequeNumberPlaceholder}
+          value={chequeNumber}
+          onChange={(e) => onChequeNumberChange(e.target.value)}
+        />
       </div>
 
       <div className="space-y-2">
@@ -575,6 +593,7 @@ export default function AdminUsers() {
   const [selectedUserName, setSelectedUserName] = useState("");
   const [pkgAmount, setPkgAmount] = useState("");
   const [businessAddedBy, setBusinessAddedBy] = useState("");
+  const [chequeNumber, setChequeNumber] = useState("");
   const [redemptionLocked, setRedemptionLocked] = useState(false);
   const [selectedUserAutoPay, setSelectedUserAutoPay] = useState<AutoPayModeValue>("NONE");
 
@@ -606,6 +625,7 @@ export default function AdminUsers() {
         roiPercentage: selectedAssignPlan!.roiPercentage,
         planType: selectedAssignPlan!.planType,
         businessAddedBy,
+        chequeNumber: chequeNumber.trim(),
         redemptionLocked,
       }),
     onSuccess: () => {
@@ -616,6 +636,7 @@ export default function AdminUsers() {
       setPkgAmount("");
       setPlanType(DEFAULT_PLAN_TYPE);
       setBusinessAddedBy("");
+      setChequeNumber("");
       setRedemptionLocked(false);
     },
     onError: (err: Error) => {
@@ -649,6 +670,7 @@ export default function AdminUsers() {
     setPkgAmount("");
     setPlanType(DEFAULT_PLAN_TYPE);
     setBusinessAddedBy("");
+    setChequeNumber("");
     setRedemptionLocked(false);
     setAssignOpen(true);
   };
@@ -909,6 +931,8 @@ export default function AdminUsers() {
             onPlanChange={setPlanType}
             businessAddedBy={businessAddedBy}
             onBusinessAddedByChange={setBusinessAddedBy}
+            chequeNumber={chequeNumber}
+            onChequeNumberChange={setChequeNumber}
             redemptionLocked={redemptionLocked}
             onRedemptionLockedChange={setRedemptionLocked}
           />
@@ -927,7 +951,7 @@ export default function AdminUsers() {
               <Button variant="outline" onClick={() => setAssignOpen(false)}>{LANG.common.cancel}</Button>
               <Button
                 onClick={() => assignMutation.mutate()}
-                disabled={!pkgAmount || !selectedAssignPlan || !businessAddedBy || assignMutation.isPending}
+                disabled={!pkgAmount || !selectedAssignPlan || !businessAddedBy || !chequeNumber.trim() || assignMutation.isPending}
               >
                 {assignMutation.isPending ? LANG.common.assigning : LANG.plans.assignPlan}
               </Button>

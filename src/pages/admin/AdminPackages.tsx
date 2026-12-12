@@ -3,7 +3,7 @@ import { AdminLayout } from "@/components/AdminLayout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FilterBar, type FilterField } from "@/components/FilterBar";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { Package, BookOpen, Calendar, XCircle, Lock, Unlock, Octagon, MoreHorizontal, ChevronDown } from "lucide-react";
+import { BookOpen, Calendar, XCircle, Lock, Unlock, Octagon, MoreHorizontal, ChevronDown } from "lucide-react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { admin as adminApi, type AdminPackage } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
@@ -29,7 +29,8 @@ import { useToast } from "@/hooks/use-toast";
 import { formatCredits } from "@/lib/format";
 import { LANG, FILTER_OPTIONS, planStatusLabel } from "@/lib/language";
 import { PlanCycleDetails } from "@/components/PlanCycleDetails";
-import { DEFAULT_DAYS_BETWEEN_CYCLES } from "@/lib/cycle-schedule";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { DEFAULT_DAYS_BETWEEN_CYCLES, formatCycleDate, resolveNextCycleDate } from "@/lib/cycle-schedule";
 import {
   DEFAULT_PLAN_TYPE,
   findPlanOption,
@@ -45,6 +46,51 @@ import { BUSINESS_CONTRIBUTORS, LEGACY_CONTRIBUTOR, LEGACY_CONTRIBUTOR_LABEL } f
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+
+function SetChequeNumberControl({ pkg }: { pkg: AdminPackage }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [value, setValue] = useState("");
+  const mutation = useMutation({
+    mutationFn: (chequeNumber: string) =>
+      adminApi.setChequeNumber(pkg.packageId, { chequeNumber }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-packages"] });
+      toast({ title: LANG.plans.chequeNumberSaved });
+    },
+    onError: (err: Error) => {
+      toast({ title: LANG.plans.chequeNumberSaveFailed, description: err.message, variant: "destructive" });
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const chequeNumber = value.trim();
+    if (!chequeNumber || mutation.isPending) return;
+    mutation.mutate(chequeNumber);
+  };
+
+  return (
+    <form onSubmit={submit} className="flex items-center gap-1.5">
+      <Input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        maxLength={32}
+        placeholder={LANG.plans.chequeNumber}
+        aria-label={LANG.plans.chequeNumber}
+        className="h-8 min-w-0 flex-1 rounded-md border-border/70 bg-background px-2.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-accent"
+      />
+      <Button
+        type="submit"
+        size="sm"
+        className="h-8 shrink-0 rounded-md bg-accent px-3 text-xs text-accent-foreground hover:bg-accent/90"
+        disabled={!value.trim() || mutation.isPending}
+      >
+        {mutation.isPending ? LANG.common.updating : LANG.plans.saveChequeNumber}
+      </Button>
+    </form>
+  );
+}
 
 function SetContributorControl({ pkg }: { pkg: AdminPackage }) {
   const { toast } = useToast();
@@ -330,8 +376,169 @@ function CancelPackageModal({ pkg, onClose }: CancelModalProps) {
   );
 }
 
+function AdminPlanCard({
+  pkg,
+  badgeStatus,
+  daysBetweenCycles,
+  lockPending,
+  onLedger,
+  onEdit,
+  onStop,
+  onToggleLock,
+  onCancel,
+}: {
+  pkg: AdminPackage;
+  badgeStatus: "active" | "completed" | "inactive" | "rejected";
+  daysBetweenCycles: number;
+  lockPending: boolean;
+  onLedger: () => void;
+  onEdit: () => void;
+  onStop: () => void;
+  onToggleLock: () => void;
+  onCancel: () => void;
+}) {
+  const planCycles = pkg.totalCycles ?? pkg.durationMonths ?? 1;
+  const progress = Math.min(100, (pkg.cyclesCompleted / planCycles) * 100);
+  const nextDate = resolveNextCycleDate(pkg);
+
+  return (
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all duration-300 hover:border-accent/30 hover:shadow-md animate-fade-in">
+      <div className="p-4 pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-sm font-medium text-muted-foreground">{pkg.userName}</p>
+          <StatusBadge className="shrink-0" status={badgeStatus}>{planStatusLabel(pkg.status)}</StatusBadge>
+        </div>
+        <p className="mt-2 text-[1.65rem] font-semibold leading-none tracking-tight tabular-nums">
+          {formatCredits(Number(pkg.principalAmount))}
+        </p>
+
+        <p className="mt-3 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+          <span className="truncate font-medium text-foreground">{planLabel(pkg.roiPercentage, pkg.planType)}</span>
+          <span className="text-border">·</span>
+          <span className="shrink-0 tabular-nums">{pkg.cyclesCompleted}/{planCycles}</span>
+          <span className="text-border">·</span>
+          <span className="shrink-0">{pkg.status === "ACTIVE" ? `${LANG.plans.next} ${formatCycleDate(nextDate)}` : LANG.common.noData}</span>
+        </p>
+
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-gradient-accent transition-all" style={{ width: `${progress}%` }} />
+        </div>
+
+        {pkg.stoppedAt && (
+          <p className="mt-3 text-xs leading-snug text-muted-foreground">
+            {LANG.admin.stoppedAt}: {pkg.stopReason ?? planStatusLabel("STOPPED")}
+            {" · "}
+            {formatCycleDate(pkg.stoppedAt)}
+          </p>
+        )}
+      </div>
+
+      <Collapsible>
+        <div className="flex items-center justify-between border-t border-border/60 px-2">
+          <CollapsibleTrigger className="group/details flex items-center gap-1 px-2 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+            {LANG.plans.details}
+            <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]/details:rotate-180" />
+          </CollapsibleTrigger>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                aria-label={LANG.brand.menuAria}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onSelect={onLedger}>
+                <BookOpen className="mr-2 h-4 w-4" />
+                {LANG.plans.viewLedger}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={pkg.cyclesCompleted > 0}
+                title={pkg.cyclesCompleted > 0 ? LANG.plans.cannotEditTooltip : LANG.plans.editDateTooltip}
+                onSelect={onEdit}
+              >
+                <Calendar className="mr-2 h-4 w-4" />
+                {LANG.plans.editDate}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={pkg.status !== "ACTIVE"} onSelect={onStop}>
+                <Octagon className="mr-2 h-4 w-4" />
+                {LANG.admin.stopPlan}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={lockPending} onSelect={onToggleLock}>
+                {pkg.redemptionLocked ? <Unlock className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
+                {pkg.redemptionLocked ? LANG.plans.unlockRedemption : LANG.plans.lockRedemption}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={pkg.status !== "ACTIVE"}
+                title={pkg.status !== "ACTIVE" ? LANG.plans.onlyActiveCancelTooltip : LANG.plans.cancelPlanTooltip}
+                className="text-destructive focus:text-destructive"
+                onSelect={onCancel}
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                {LANG.plans.cancelPlan}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <CollapsibleContent>
+          <div className="space-y-3 border-t border-border/50 bg-muted/30 px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted-foreground">{LANG.plans.businessAddedBy}</span>
+              <span className="text-right font-medium">
+                {pkg.businessAddedBy ? (pkg.businessAddedByLabel || LANG.admin.legacyContributor) : LANG.common.noData}
+              </span>
+            </div>
+            {!pkg.businessAddedBy && <SetContributorControl pkg={pkg} />}
+
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted-foreground">{LANG.plans.chequeNumber}</span>
+              <span className="text-right font-medium">{pkg.chequeNumber || LANG.common.noData}</span>
+            </div>
+            {!pkg.chequeNumber && <SetChequeNumberControl pkg={pkg} />}
+
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted-foreground">{LANG.plans.assignedDate}</span>
+              <span className="text-right font-medium">{formatCycleDate(pkg.assignedAt || pkg.assignedDate)}</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted-foreground">{LANG.plans.redemptionStatus}</span>
+              <span className={pkg.redemptionLocked ? "font-medium text-destructive" : "font-medium text-success"}>
+                {pkg.redemptionLocked ? LANG.plans.redemptionLocked : LANG.plans.redemptionAllowed}
+              </span>
+            </div>
+            <PlanCycleDetails pkg={pkg} daysBetweenCycles={daysBetweenCycles} embedded />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </article>
+  );
+}
+
 /* ── Filters ─────────────────────────────────────────────────────────── */
 const filterDefaults = { userId: "", status: "", roiPercentage: "", contributor: "", from: "", to: "" };
+
+/** User IDs are stored as ta1234, or TA- plus 7 digits. Accept either typed form. */
+function userIdQuery(query: string): string {
+  const match = query.trim().match(/^ta-?(\d+)$/i);
+  if (!match) return "";
+  const digits = match[1];
+  return (digits.length === 7 ? `TA-${digits}` : `ta${digits}`).toLowerCase();
+}
+
+function matchesUserSearch(pkg: AdminPackage, query: string): boolean {
+  const raw = query.trim().toLowerCase();
+  if (!raw) return true;
+  const username = (pkg.username ?? "").toLowerCase();
+  const name = pkg.userName.toLowerCase();
+  if (pkg.userId.toLowerCase() === raw || username.includes(raw) || name.includes(raw)) return true;
+  const normalized = userIdQuery(query);
+  return Boolean(normalized && normalized !== raw && username.includes(normalized));
+}
 
 export default function AdminPackages() {
   const planCatalog = usePlanCatalog();
@@ -401,13 +608,14 @@ export default function AdminPackages() {
   );
 
   const filtered = (pkgs ?? []).filter(p => {
-    if (filters.userId && p.userId !== filters.userId && !p.userName.toLowerCase().includes(filters.userId.toLowerCase())) return false;
+    if (filters.userId && !matchesUserSearch(p, filters.userId)) return false;
     if (filters.status && p.status !== filters.status) return false;
     if (filters.roiPercentage && !matchesPlanFilter(p.roiPercentage, p.planType, filters.roiPercentage)) return false;
     if (filters.contributor === LEGACY_CONTRIBUTOR && p.businessAddedBy) return false;
     if (filters.contributor && filters.contributor !== LEGACY_CONTRIBUTOR && p.businessAddedBy !== filters.contributor) return false;
-    if (filters.from && p.assignedDate < filters.from) return false;
-    if (filters.to && p.assignedDate > filters.to) return false;
+    const assignedDay = String(p.assignedDate ?? "").slice(0, 10);
+    if (filters.from && assignedDay < filters.from) return false;
+    if (filters.to && assignedDay > filters.to) return false;
     return true;
   });
 
@@ -456,118 +664,21 @@ export default function AdminPackages() {
         ) : !filtered.length ? (
           <p className="text-center text-muted-foreground py-12">{LANG.plans.noneFound}</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((pkg) => {
-              const planCycles = pkg.totalCycles ?? pkg.durationMonths ?? 1;
-              const progress = Math.min(100, (pkg.cyclesCompleted / planCycles) * 100);
-              return (
-              <div key={pkg.packageId} className="group bg-card rounded-xl border border-border/70 p-3.5 hover:border-accent/40 hover:shadow-md transition-all duration-300 animate-fade-in flex flex-col justify-between gap-3">
-                <div className="space-y-3">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-9 w-9 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
-                        <Package className="h-4.5 w-4.5 text-accent" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-xs text-muted-foreground truncate">{pkg.userName}</p>
-                        <p className="text-base font-bold tabular-nums leading-tight">{formatCredits(Number(pkg.principalAmount))}</p>
-                      </div>
-                    </div>
-                    <StatusBadge status={statusMap[pkg.status] || "inactive"}>{planStatusLabel(pkg.status)}</StatusBadge>
-                  </div>
-
-                  {pkg.stoppedAt && (
-                    <p className="mt-2 text-[10px] text-muted-foreground leading-snug">
-                      {LANG.admin.stoppedAt}: {pkg.stopReason ?? planStatusLabel("STOPPED")}
-                      {" · "}
-                      {new Date(pkg.stoppedAt).toLocaleDateString("en-GB")}
-                    </p>
-                  )}
-
-                  {/* Inline stats */}
-                  <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-accent/10 text-accent border border-accent/20">
-                      {planLabel(pkg.roiPercentage, pkg.planType)} Reward
-                    </span>
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-muted text-muted-foreground tabular-nums">
-                      {pkg.cyclesCompleted}/{planCycles} cycles
-                    </span>
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
-                      {new Date(pkg.assignedDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" })}
-                    </span>
-                    {pkg.businessAddedBy ? (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-accent/10 text-accent border border-accent/20">
-                        {LANG.plans.businessAddedBy}: {pkg.businessAddedByLabel || LANG.admin.legacyContributor}
-                      </span>
-                    ) : null}
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
-                      {LANG.admin.assignedBy}: {pkg.assignedByName || LANG.admin.legacyContributor}
-                      {pkg.assignedAt
-                        ? ` · ${new Date(pkg.assignedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" })}`
-                        : ""}
-                    </span>
-                    {pkg.redemptionLocked ? (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-destructive/10 text-destructive border border-destructive/20 inline-flex items-center gap-1">
-                        <Lock className="h-2.5 w-2.5" /> {LANG.plans.redemptionStatus}: {LANG.plans.redemptionLocked}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-success/10 text-success border border-success/20">
-                        {LANG.plans.redemptionStatus}: {LANG.plans.redemptionAllowed}
-                      </span>
-                    )}
-                  </div>
-
-                  {!pkg.businessAddedBy && <SetContributorControl pkg={pkg} />}
-
-                  {/* Progress */}
-                  <div className="mt-2.5 h-1 bg-muted rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-accent to-accent/70 rounded-full transition-all" style={{ width: `${progress}%` }} />
-                  </div>
-
-                  {/* Cycle details */}
-                  <div className="mt-2.5">
-                    <PlanCycleDetails pkg={pkg} daysBetweenCycles={daysBetweenCycles} compact />
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="mt-2 pt-3 border-t border-border/60 flex items-center justify-between gap-1">
-                  <Button size="icon" variant="ghost" className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0" onClick={() => navigate(`/wallet/ledger?userId=${pkg.userId}`)} title="Ledger">
-                    <BookOpen className="h-4.5 w-4.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
-                    disabled={pkg.cyclesCompleted > 0}
-                    title={pkg.cyclesCompleted > 0 ? LANG.plans.cannotEditTooltip : LANG.plans.editDateTooltip}
-                    onClick={() => setEditTarget(pkg)}
-                  >
-                    <Calendar className="h-4.5 w-4.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
-                    disabled={pkg.status !== "ACTIVE"}
-                    title={LANG.admin.stopPlan}
-                    onClick={() => setStopTarget(pkg)}
-                  >
-                    <Octagon className="h-4.5 w-4.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
-                    disabled={lockUpdatingId === pkg.packageId}
-                    title={pkg.redemptionLocked ? LANG.plans.unlockRedemption : LANG.plans.lockRedemption}
-                    onClick={() => lockMutation.mutate({ id: pkg.packageId, redemptionLocked: !pkg.redemptionLocked })}
-                  >
-                    {pkg.redemptionLocked ? <Unlock className="h-4.5 w-4.5" /> : <Lock className="h-4.5 w-4.5" />}
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-8.5 w-8.5 rounded-lg text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
-                    disabled={pkg.status !== "ACTIVE"}
-                    title={pkg.status !== "ACTIVE" ? LANG.plans.onlyActiveCancelTooltip : LANG.plans.cancelPlanTooltip}
-                    onClick={() => setCancelTarget(pkg)}
-                  >
-                    <XCircle className="h-4.5 w-4.5" />
-                  </Button>
-                </div>
-              </div>
-              );
-            })}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((pkg) => (
+              <AdminPlanCard
+                key={pkg.packageId}
+                pkg={pkg}
+                badgeStatus={statusMap[pkg.status] || "inactive"}
+                daysBetweenCycles={daysBetweenCycles}
+                lockPending={lockUpdatingId === pkg.packageId}
+                onLedger={() => navigate(`/wallet/ledger?userId=${pkg.userId}`)}
+                onEdit={() => setEditTarget(pkg)}
+                onStop={() => setStopTarget(pkg)}
+                onToggleLock={() => lockMutation.mutate({ id: pkg.packageId, redemptionLocked: !pkg.redemptionLocked })}
+                onCancel={() => setCancelTarget(pkg)}
+              />
+            ))}
           </div>
         )}
         {editTarget && (

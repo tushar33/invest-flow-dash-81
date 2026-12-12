@@ -17,9 +17,11 @@ interface PlanCycleDetailsProps {
   };
   daysBetweenCycles?: number;
   compact?: boolean;
+  /** Drop the top divider when the block sits inside another panel. */
+  embedded?: boolean;
 }
 
-export function PlanCycleDetails({ pkg, daysBetweenCycles, compact = false }: PlanCycleDetailsProps) {
+export function PlanCycleDetails({ pkg, daysBetweenCycles, compact = false, embedded = false }: PlanCycleDetailsProps) {
   const nextDate = resolveNextCycleDate(pkg);
   const isActive = pkg.status === "ACTIVE";
   const mode = parseCycleMode(pkg.cycleMode);
@@ -47,7 +49,7 @@ export function PlanCycleDetails({ pkg, daysBetweenCycles, compact = false }: Pl
   }
 
   return (
-    <div className="space-y-3 pt-3 border-t border-border/50">
+    <div className={embedded ? "space-y-3" : "space-y-3 pt-3 border-t border-border/50"}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">
           {LANG.plans.cycleMode}
