@@ -2,7 +2,7 @@ import { UserLayout } from "@/components/UserLayout";
 import { GradientCard } from "@/components/ui/gradient-card";
 import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Wallet, Gift, TrendingUp, Clock, ArrowDownLeft, ArrowUpRight, ChevronRight, CheckCircle2, AlertCircle, Package, Activity, Lock, Cake } from "lucide-react";
+import { Wallet, Gift, TrendingUp, Clock, ArrowDownLeft, ArrowUpRight, ChevronRight, CheckCircle2, AlertCircle, Package, Activity, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { isBankVerifiedForUser } from "@/lib/onboarding";
 import { formatCredits, formatCreditsSigned, formatTransactionLabel } from "@/lib/format";
 import { LANG, greeting } from "@/lib/language";
 import { isBirthdayToday } from "@/lib/birthday";
+import { BirthdayWish } from "@/components/BirthdayWish";
 import { NoCreditsToRedeem } from "@/components/NoCreditsToRedeem";
 import { AutoRedemptionModeButton } from "@/components/AutoRedemptionModeButton";
 import { filterUserVisibleTransactions } from "@/lib/wallet-transactions";
@@ -105,17 +106,7 @@ export default function Dashboard() {
             <AutoRedemptionModeButton className="mt-1 shrink-0" />
           </div>
 
-          {showBirthday && (
-            <div className="rounded-2xl p-4 flex items-center gap-3 border animate-slide-up-fade bg-accent/10 border-accent/20">
-              <div className="h-9 w-9 shrink-0 rounded-xl bg-accent/15 flex items-center justify-center">
-                <Cake className="h-4 w-4 text-accent" />
-              </div>
-              <div>
-                <p className="text-[13px] font-semibold text-accent">{LANG.dashboard.birthdayTitle(displayName)}</p>
-                <p className="text-[11px] text-muted-foreground">{LANG.dashboard.birthdayMessage}</p>
-              </div>
-            </div>
-          )}
+          {showBirthday && <BirthdayWish fullName={user?.fullName} />}
 
           <GradientCard variant="hero" glow className="animate-slide-up-fade">
           <div className="flex items-center gap-2 mb-1.5">

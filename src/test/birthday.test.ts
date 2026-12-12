@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isBirthdayToday } from "@/lib/birthday";
+import { birthdayFirstName, isBirthdayToday } from "@/lib/birthday";
 
 describe("isBirthdayToday", () => {
   it("matches the IST calendar day, ignoring the birth year", () => {
@@ -20,5 +20,17 @@ describe("isBirthdayToday", () => {
     expect(isBirthdayToday(undefined, now)).toBe(false);
     expect(isBirthdayToday("", now)).toBe(false);
     expect(isBirthdayToday("not-a-date", now)).toBe(false);
+  });
+});
+
+describe("birthdayFirstName", () => {
+  it("uses a friendly first name", () => {
+    expect(birthdayFirstName("TUSHAR D SHEKOKAR")).toBe("Tushar");
+    expect(birthdayFirstName("mary-jane doe")).toBe("Mary-Jane");
+  });
+
+  it("returns null when there is no name", () => {
+    expect(birthdayFirstName("  ")).toBe(null);
+    expect(birthdayFirstName(null)).toBe(null);
   });
 });

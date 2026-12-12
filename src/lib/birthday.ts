@@ -19,3 +19,21 @@ export function isBirthdayToday(
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
   return ist.getUTCMonth() + 1 === month && ist.getUTCDate() === day;
 }
+
+function titleWord(word: string): string {
+  return word
+    .split("-")
+    .map((part) =>
+      part
+        ? part.charAt(0).toLocaleUpperCase() + part.slice(1).toLocaleLowerCase()
+        : part,
+    )
+    .join("-");
+}
+
+/** First name, in sentence case, so a stored "TUSHAR D SHEKOKAR" greets as "Tushar". */
+export function birthdayFirstName(fullName?: string | null): string | null {
+  const first = fullName?.trim().split(/\s+/)[0];
+  if (!first) return null;
+  return titleWord(first);
+}
