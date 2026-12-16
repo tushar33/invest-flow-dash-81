@@ -270,6 +270,9 @@ export const LANG = {
     noActivityDescription: "Your reward credits and redemptions will appear here.",
     noCreditsToRedeem: "No credits available to redeem",
     noCreditsToRedeemHint: "Earn reward credits from your plans, then redeem them here.",
+    downloadAppTitle: "Download the app",
+    downloadAppHint: "Install the member app from Google Drive.",
+    downloadAppAction: "Open Google Drive",
     birthdayEyebrow: "Today is yours",
     birthdayTitle: (name?: string | null) =>
       name ? `Happy Birthday, ${name}` : "Happy Birthday",

@@ -215,7 +215,12 @@ export const auth = {
   me: () => request<AuthUser>("/auth/me"),
 };
 
+export const MEMBER_APP_DOWNLOAD_URL =
+  "https://drive.google.com/file/d/1FeCpcv2txEmUj-0Qp-1raFZxiRMuNQWC/view?usp=sharing";
+
 export const appDownload = {
+  links: () =>
+    request<{ androidUrl: string | null; iosUrl: string | null }>("/app/download"),
   request: (data: { name: string; email: string; phone: string }) =>
     request<{ message: string; androidUrl: string | null; iosUrl: string | null }>(
       "/app/download",

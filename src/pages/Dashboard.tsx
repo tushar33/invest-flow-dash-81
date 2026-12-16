@@ -2,12 +2,12 @@ import { UserLayout } from "@/components/UserLayout";
 import { GradientCard } from "@/components/ui/gradient-card";
 import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Wallet, Gift, TrendingUp, Clock, ArrowDownLeft, ArrowUpRight, ChevronRight, CheckCircle2, AlertCircle, Package, Activity, Lock } from "lucide-react";
+import { Wallet, Gift, TrendingUp, Clock, ArrowDownLeft, ArrowUpRight, ChevronRight, CheckCircle2, AlertCircle, Package, Activity, Lock, Smartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { wallet as walletApi, packages as packagesApi, payouts as payoutsApi, bankDetailsQueryOptions, kyc as kycApi } from "@/lib/api";
+import { wallet as walletApi, packages as packagesApi, payouts as payoutsApi, bankDetailsQueryOptions, kyc as kycApi, appDownload, MEMBER_APP_DOWNLOAD_URL } from "@/lib/api";
 import { isBankVerifiedForUser } from "@/lib/onboarding";
 import { formatCredits, formatCreditsSigned, formatTransactionLabel } from "@/lib/format";
 import { LANG, greeting } from "@/lib/language";
@@ -24,6 +24,11 @@ export default function Dashboard() {
   const payoutsQuery = useQuery({ queryKey: ["payouts"], queryFn: () => payoutsApi.list() });
   const bankQuery = useQuery(bankDetailsQueryOptions(user?.id));
   const kycQuery = useQuery({ queryKey: ["kyc"], queryFn: () => kycApi.get() });
+  const downloadQuery = useQuery({
+    queryKey: ["app-download"],
+    queryFn: () => appDownload.links(),
+    retry: false,
+  });
 
   const { data: walletData } = walletQuery;
   const { data: pkgs } = packagesQuery;
@@ -66,6 +71,8 @@ export default function Dashboard() {
   const hasLockedPlan = pkgs?.some(p => p.status === "ACTIVE" && p.redemptionLocked) ?? false;
   const canRequestRedemption = balance > 0 && !hasLockedPlan;
   const recentTx = filterUserVisibleTransactions(walletData?.transactions ?? []).slice(0, 4);
+  const androidUrl = downloadQuery.data?.androidUrl || MEMBER_APP_DOWNLOAD_URL;
+  const iosUrl = downloadQuery.data?.iosUrl ?? null;
   const showBirthday = isBirthdayToday(kycQuery.data?.dateOfBirth);
   const displayName = user?.fullName ?? LANG.dashboard.fallbackName;
 
@@ -135,6 +142,40 @@ export default function Dashboard() {
           <StatTile label={LANG.dashboard.pendingRedemption} value={formatCredits(pendingRedemption)} icon={Clock} accent="warning" />
           <StatTile label={LANG.dashboard.activePlans} value={formatCredits(activePlansAmount)} icon={TrendingUp} accent="info" />
         </div>
+
+        {(androidUrl || iosUrl) && (
+          <div className="rounded-2xl p-4 flex items-center gap-3 border animate-slide-up-fade bg-card border-border">
+            <div className="h-9 w-9 shrink-0 rounded-xl bg-accent/10 flex items-center justify-center">
+              <Smartphone className="h-4 w-4 text-accent" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-semibold">{LANG.dashboard.downloadAppTitle}</p>
+              <p className="text-[11px] text-muted-foreground">{LANG.dashboard.downloadAppHint}</p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              {androidUrl && (
+                <a
+                  href={androidUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-full hover:bg-accent/20 transition-colors"
+                >
+                  {LANG.dashboard.downloadAppAction}
+                </a>
+              )}
+              {iosUrl && (
+                <a
+                  href={iosUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-semibold text-foreground bg-muted px-3 py-1.5 rounded-full hover:bg-muted/80 transition-colors"
+                >
+                  {LANG.public.downloadIosButton}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
 
         {hasLockedPlan && (
           <div className="rounded-2xl p-4 flex items-center gap-3 border animate-slide-up-fade bg-warning/10 border-warning/20">
